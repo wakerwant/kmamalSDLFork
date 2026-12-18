@@ -188,3 +188,15 @@ video::convert(const Napi::CallbackInfo &info)
 
 	return env.Undefined();
 }
+
+Napi::Value
+video::getSystemTheme(const Napi::CallbackInfo &info){
+	SDL_SystemTheme theme = SDL_GetSystemTheme();
+	return Napi::String::New(info.Env(),
+		theme == SDL_SYSTEM_THEME_DARK 
+		? "dark"
+		:theme == SDL_SYSTEM_THEME_LIGHT
+		? "light"
+		: "unknown"
+	);
+}

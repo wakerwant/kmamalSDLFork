@@ -1,6 +1,7 @@
 #include "window.h"
 #include "global.h"
 #include <SDL3/SDL.h>
+#include <map>
 #include <string>
 #include <cstdint>
 #include <cmath>
@@ -144,6 +145,8 @@ window::create (const Napi::CallbackInfo &info)
 	bool is_accelerated = has_renderer && info[11].As<Napi::Boolean>().Value();
 	int vsync = has_renderer ? info[12].As<Napi::Number>().Int32Value() : 0;
 	bool is_transparent = has_renderer && info[15].As<Napi::Boolean>().Value();
+	bool is_menu = info[17].As<Napi::Boolean>().Value();
+	int parent = info[16].IsNull() ? -1 : info[16].As<Napi::Number>().Int32Value();
 
 	Uint64 desired_flags = 0
 		| SDL_WINDOW_HIDDEN | SDL_WINDOW_HIGH_PIXEL_DENSITY
@@ -154,6 +157,7 @@ window::create (const Napi::CallbackInfo &info)
 		| (is_opengl ? SDL_WINDOW_OPENGL : 0)
 		| (is_webgpu ? GPU_WINDOW_FLAG : 0)
 		| (is_transparent ? SDL_WINDOW_TRANSPARENT : 0)
+		| (parent == -1 ? 0 : is_menu ? SDL_WINDOW_POPUP_MENU : SDL_WINDOW_TOOLTIP)
 		;
 
 	SDL_PropertiesID create_props = SDL_CreateProperties();
@@ -161,7 +165,7 @@ window::create (const Napi::CallbackInfo &info)
 		throw global::sdlError(env, "SDL_CreateProperties");
 	}
 	if (!SDL_SetStringProperty(create_props, SDL_PROP_WINDOW_CREATE_TITLE_STRING, title.c_str())) {
-		Napi::Error error = global::sdlError(env, "SDL_SetStringProperty", title);
+		Napi::Error error = global::sdlError(env, "SDL_SetStringProperty", title.c_str());
 		SDL_DestroyProperties(create_props);
 		throw error;
 	}
@@ -177,9 +181,13 @@ window::create (const Napi::CallbackInfo &info)
 		throw error;
 	}
 
-	SDL_Window *window = SDL_CreateWindowWithProperties(create_props);
+	SDL_Window *window = parent == -1
+			? SDL_CreateWindowWithProperties(create_props)
+			: SDL_CreatePopupWindow(SDL_GetWindowFromID(parent),x,y,width,height,desired_flags) ;
 	if (window == nullptr) {
-		Napi::Error error = global::sdlError(env, "SDL_CreateWindowWithProperties", title, x, y, width, height, desired_flags);
+		Napi::Error error = parent == -1 
+			? global::sdlError(env, "SDL_CreateWindowWithProperties", x, y, width, height, desired_flags)
+			: global::sdlError(env, "SDL_CreatePopupWindow", parent, x, y, width, height, desired_flags);
 		SDL_DestroyProperties(create_props);
 		throw error;
 	}
@@ -620,6 +628,82 @@ window::restore (const Napi::CallbackInfo &info)
 		throw global::sdlError(env, "SDL_RestoreWindow", window_id);
 	}
 
+	return env.Undefined();
+}
+struct Callback{
+	Napi::FunctionReference callback;
+};
+
+SDL_HitTestResult SDLCALL testHit(SDL_Window *win, const SDL_Point *area, void *data);
+SDL_HitTestResult SDLCALL testHit(SDL_Window *win, const SDL_Point *area, void *data){
+		Callback* callbackStruct = (Callback*)data;
+		std::string result = (std::string)
+			callbackStruct->callback({
+				Napi::Value::From(callbackStruct->callback.Env(),area->x),
+				Napi::Value::From(callbackStruct->callback.Env(),area->y)
+			}).As<Napi::String>();
+		if(result == "normal")
+			return SDL_HITTEST_NORMAL;
+		if(result == "draggable")
+			return SDL_HITTEST_DRAGGABLE;
+		if(result == "resize_topleft")
+			return SDL_HITTEST_RESIZE_TOPLEFT;
+		if(result == "resize_top")
+			return SDL_HITTEST_RESIZE_TOP;
+		if(result == "resize_topright")
+			return SDL_HITTEST_RESIZE_TOPRIGHT;
+		if(result == "resize_right")
+			return SDL_HITTEST_RESIZE_RIGHT;
+		if(result == "resize_bottomright")
+			return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+		if(result == "resize_bottom")
+			return SDL_HITTEST_RESIZE_BOTTOM;
+		if(result == "resize_bottomleft")
+			return SDL_HITTEST_RESIZE_BOTTOMLEFT;
+		if(result == "resize_left")
+			return SDL_HITTEST_RESIZE_LEFT;
+		return SDL_HITTEST_NORMAL;
+ }
+
+std::map<SDL_WindowID, Callback*> callbacks;
+
+Napi::Value window::clearHitTest(const Napi::CallbackInfo& info){
+	Napi::Env env = info.Env();
+	SDL_WindowID window_id = info[0].As<Napi::Number>().Uint32Value();
+	if(callbacks.contains(window_id)){
+		callbacks[window_id]->~Callback();
+		SDL_free(callbacks[window_id]);
+	}
+	return env.Undefined();
+}
+
+Napi::Value
+window::setHitTest (const Napi::CallbackInfo& info){
+	Napi::Env env = info.Env();
+	SDL_WindowID window_id = info[0].As<Napi::Number>().Uint32Value();
+	SDL_Window *window = getWindow(env, window_id);
+	Napi::Value callback = info[1];
+	if(callback.IsNull()){
+		if(!SDL_SetWindowHitTest(window,nullptr,nullptr)){
+			throw global::sdlError(env, "SDL_SetWindowHitTest", window_id);
+		}
+		if(callbacks.contains(window_id)){
+			callbacks[window_id]->~Callback();
+			SDL_free(callbacks[window_id]);
+		}
+	}
+	Callback* callbackStruct = 
+		new (SDL_malloc(sizeof(Callback)))Callback(Callback{
+			.callback=Napi::Persistent(callback.As<Napi::Function>())
+		});
+	if(callbacks.contains(window_id)){
+		callbacks[window_id]->~Callback();
+		SDL_free(callbacks[window_id]);
+	}
+	if(!SDL_SetWindowHitTest(window,&testHit,(void*)callbackStruct)){
+		throw global::sdlError(env, "SDL_SetWindowHitTest", window_id);
+	}
+	callbacks[window_id] = callbackStruct;
 	return env.Undefined();
 }
 

@@ -37,7 +37,7 @@
                 [
                     'OS == "linux" or OS == "freebsd" or OS == "openbsd" or OS == "netbsd"', {
                         'cflags': ['-D_REENTRANT'],
-                        'cflags_cc': ['-std=c++17'],
+                        'cflags_cc': ['-std=c++20'],
                         'include_dirs': ['$(SDL_INC)'],
                         'libraries': ['-L$(SDL_LIB)', '-lSDL3'],
                         'link_settings': {

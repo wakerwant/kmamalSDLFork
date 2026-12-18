@@ -15,8 +15,8 @@ const isPrerelease = version.includes('-')
 const [ , owner, repo ] = pkg.repository.url.match(/([^/:]+)\/([^/]+)\.git$/u)
 
 const isSet = (value) => ![ undefined, '', '0', 'false' ].includes(value)
-const fromSource = isSet(process.env.NODE_SDL_FROM_SOURCE)
-const systemSdl = isSet(process.env.NODE_SDL_SYSTEM)
+const fromSource = true
+const systemSdl = true
 
 const { platform, arch } = process
 const targetArch = process.env.CROSS_COMPILE_ARCH || arch

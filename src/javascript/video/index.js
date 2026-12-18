@@ -56,7 +56,12 @@ const video = new class extends EventsViaPoll {
 		assertInitialized('video')
 		return new Window(options)
 	}
+	Window=Window
 
+	get systemTheme(){
+		return Bindings.video_getSystemTheme();
+	}
+	
 	convert (...args) { return convert(...args) }
 
 	bytesPerPixel (format) { return getFormatHelpers(format).bytesPerPixel }

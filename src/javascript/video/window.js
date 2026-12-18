@@ -74,7 +74,9 @@ class Window extends EventsViaPoll {
 			vsync,
 			opengl = false,
 			webgpu = false,
-			transparent = false
+			transparent = false,
+			parent,
+			menu = true
 		} = options
 
 		const hasAccelerated = accelerated !== undefined
@@ -96,7 +98,7 @@ class Window extends EventsViaPoll {
 		validateBoolean('opengl', opengl)
 		validateBoolean('webgpu', webgpu)
 		if (display !== undefined && (x !== undefined || y !== undefined)) { throw Object.assign(new Error("display and x/y are mutually exclusive"), { display, x, y }) }
-		if (resizable && borderless) { throw Object.assign(new Error("resizable and borderless are mutually exclusive"), { resizable, borderless }) }
+		// if (resizable && borderless) { throw Object.assign(new Error("resizable and borderless are mutually exclusive"), { resizable, borderless }) }
 		if (opengl && webgpu) { throw Object.assign(new Error("opengl and webgpu are mutually exclusive"), { opengl, webgpu }) }
 		if (opengl && (hasAccelerated || hasVsync)) { throw Object.assign(new Error("opengl and accelerated/vsync are mutually exclusive"), { opengl, accelerated, vsync }) }
 		if (webgpu && (hasAccelerated || hasVsync)) { throw Object.assign(new Error("webgpu and accelerated/vsync are mutually exclusive"), { webgpu, accelerated, vsync }) }
@@ -125,8 +127,10 @@ class Window extends EventsViaPoll {
 			vsync ?? 1,
 			opengl,
 			webgpu,
-			transparent
-		)
+			transparent,
+			parent?._id ?? -1,
+			Boolean(menu) ?? true,
+		);
 
 		this._id = result.id
 		this._title = result.title
@@ -153,12 +157,15 @@ class Window extends EventsViaPoll {
 		this._maximized = result.maximized
 		this._relativeMouseMode = false
 		this._destroyed = false
+		this.isMenu = menu;
 
 		Globals.windows.all.set(this._id, this)
 
 		// Keeps Node.js alive while windows are open
 		const keepAlive = () => {}
-		this.on('close', keepAlive)
+		this.on('close', keepAlive).on('close',()=>{
+			Bindings.window_freeHitTest(this._id);
+		})
 		this._addInternalListener('removeListener', (type, listener) => {
 			if (listener === keepAlive && !this._destroyed) { this.on('close', keepAlive) }
 		})
@@ -271,6 +278,11 @@ class Window extends EventsViaPoll {
 		Bindings.window_setSize(this._id, pixelWidth, pixelHeight, true)
 	}
 
+	setHitTest(hitTest){
+		validateNotDestroyed(this)
+		Bindings.window_setHitTest(this._id,hitTest);
+	}
+	
 	get pixelWidth () {
 		Globals.events.poll()
 		validateNotDestroyed(this)
@@ -334,7 +346,7 @@ class Window extends EventsViaPoll {
 		validateNotDestroyed(this)
 
 		validateBoolean('resizable', resizable)
-		if (resizable && this._borderless) { throw Object.assign(new Error("resizable and borderless are mutually exclusive"), { resizable, borderless: this._borderless }) }
+		// if (resizable && this._borderless) { throw Object.assign(new Error("resizable and borderless are mutually exclusive"), { resizable, borderless: this._borderless }) }
 
 		this._resizable = Bindings.window_setResizable(this._id, resizable)
 	}

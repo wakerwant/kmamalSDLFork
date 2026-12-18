@@ -36,8 +36,11 @@ init (Napi::Env env, Napi::Object exports)
 	exports.Set("video_getDrivers", Napi::Function::New<video::getDrivers>(env));
 	exports.Set("video_getDisplays", Napi::Function::New<video::getDisplays>(env));
 	exports.Set("video_convert", Napi::Function::New<video::convert>(env));
+	exports.Set("video_getSystemTheme", Napi::Function::New<video::getSystemTheme>(env));
 
 	exports.Set("window_create", Napi::Function::New<window::create>(env));
+	exports.Set("window_setHitTest", Napi::Function::New<window::setHitTest>(env));
+	exports.Set("window_freeHitTest", Napi::Function::New<window::clearHitTest>(env));
 	exports.Set("window_setTitle", Napi::Function::New<window::setTitle>(env));
 	exports.Set("window_setPosition", Napi::Function::New<window::setPosition>(env));
 	exports.Set("window_setSize", Napi::Function::New<window::setSize>(env));

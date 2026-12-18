@@ -17,6 +17,7 @@ namespace video {
 	Napi::Value getDrivers(const Napi::CallbackInfo &info);
 	Napi::Value getDisplays(const Napi::CallbackInfo &info);
 	Napi::Value convert(const Napi::CallbackInfo &info);
+	Napi::Value getSystemTheme(const Napi::CallbackInfo &info);
 
 }; // namespace video
 
